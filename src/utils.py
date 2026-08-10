@@ -15,26 +15,7 @@ def resource_path(relativo):
     return os.path.join(base, relativo)
 
 
-_cache_fuentes = {}
 _cache_imagenes = {}
-
-
-def obtener_fuente(tamano, nombre='arial'):
-    clave = (nombre, tamano)
-    if clave not in _cache_fuentes:
-        _cache_fuentes[clave] = pygame.font.SysFont(nombre, tamano)
-    return _cache_fuentes[clave]
-
-
-def mostrar_texto(pantalla, texto, tamano, posicion, color, centrado=True):
-    fuente = obtener_fuente(tamano)
-    superficie = fuente.render(texto, True, color)
-    if centrado:
-        rect = superficie.get_rect(center=posicion)
-    else:
-        rect = superficie.get_rect(topleft=posicion)
-    pantalla.blit(superficie, rect)
-    return rect
 
 
 def cargar_imagen(nombre_archivo, tamano=None, color_fallback=(200, 0, 200)):
@@ -79,5 +60,4 @@ def _candidatos_asset(nombre_archivo):
 
 
 def limpiar_caches():
-    _cache_fuentes.clear()
     _cache_imagenes.clear()

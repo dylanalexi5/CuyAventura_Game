@@ -21,8 +21,9 @@ from src.utils import cargar_imagen
 class Juego:
     """Estado compartido entre escenas."""
 
-    def __init__(self):
-        self.pantalla = pygame.display.set_mode((config.ANCHO, config.ALTO))
+    def __init__(self, pantalla=None):
+        self.pantalla = pantalla if pantalla is not None else pygame.display.set_mode(
+            (config.ANCHO, config.ALTO))
         pygame.display.set_caption(config.TITULO)
         pygame.display.set_icon(cargar_imagen('cuy.png', tamano=(32, 32),
                                               color_fallback=config.MARRON))
@@ -435,11 +436,37 @@ class EscenaFinal:
 
 # ------------------------------------------------------------ loop principal
 
+async def _paso_carga(pantalla, mensaje):
+    """Dibuja un frame de progreso durante el arranque.
+
+    Usa pygame.font.Font(None, ...) -- la fuente bitmap embebida en SDL_ttf --
+    en vez de SysFont, que depende de enumerar fuentes del sistema operativo.
+    Esa enumeracion no existe (o no es confiable) dentro del sandbox WASM del
+    navegador, asi que SysFont puede fallar o colgarse ahi. Con esto cada
+    etapa del arranque queda visible: si algo se traba, se ve exactamente en
+    que paso se quedo en vez de una pantalla en blanco sin ninguna pista.
+    """
+    fuente = pygame.font.Font(None, 30)
+    pantalla.fill((18, 20, 38))
+    sup = fuente.render(mensaje, True, (225, 225, 235))
+    pantalla.blit(sup, (pantalla.get_width() // 2 - sup.get_width() // 2,
+                        pantalla.get_height() // 2))
+    pygame.display.flip()
+    for _ in range(2):
+        await asyncio.sleep(0)
+
+
 async def bucle_principal():
     pygame.init()
-    audio.inicializar()
+    pantalla = pygame.display.set_mode((config.ANCHO, config.ALTO))
+    await _paso_carga(pantalla, 'Cargando...')
 
-    juego = Juego()
+    audio.inicializar()
+    await _paso_carga(pantalla, 'Cargando audio...')
+
+    juego = Juego(pantalla)
+    await _paso_carga(pantalla, 'Cargando menu...')
+
     juego.escena = EscenaMenu(juego, es_pausa=False)
     juego.transicion.entrar()
     audio.musica_reproducir()

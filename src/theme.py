@@ -47,7 +47,11 @@ _cache = {}
 
 
 def fuente(estilo, tamano):
-    """Devuelve una fuente bundleada. Cae a la del sistema si falta el .ttf."""
+    """Devuelve una fuente bundleada. Si falta el .ttf, cae a la fuente
+    bitmap embebida de SDL_ttf (pygame.font.Font(None, ...)) -- NUNCA a
+    SysFont, que depende de enumerar fuentes del sistema operativo y no es
+    confiable dentro del sandbox WASM del navegador (puede fallar o colgarse).
+    """
     clave = (estilo, tamano)
     if clave in _cache:
         return _cache[clave]
@@ -55,7 +59,7 @@ def fuente(estilo, tamano):
     try:
         f = pygame.font.Font(ruta, tamano)
     except (FileNotFoundError, OSError, pygame.error):
-        f = pygame.font.SysFont('arial', tamano, bold=(estilo != 'regular'))
+        f = pygame.font.Font(None, tamano)
     _cache[clave] = f
     return f
 

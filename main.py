@@ -34,8 +34,13 @@ async def _pantalla_error(exc):
     else:
         pantalla = pygame.display.get_surface()
 
-    fuente_titulo = pygame.font.SysFont('arial', 26, bold=True)
-    fuente_texto = pygame.font.SysFont('monospace', 15)
+    # IMPORTANTE: pygame.font.Font(None, tamano) -- NO SysFont. SysFont
+    # depende de enumerar fuentes instaladas en el sistema operativo, algo
+    # que el sandbox WASM del navegador no soporta de forma confiable: puede
+    # lanzar una excepcion o colgarse. Font(None, ...) usa la fuente bitmap
+    # que trae embebida SDL_ttf, sin tocar el sistema operativo.
+    fuente_titulo = pygame.font.Font(None, 32)
+    fuente_texto = pygame.font.Font(None, 20)
     lineas = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__)).splitlines()
 
     reloj = pygame.time.Clock()
