@@ -1,4 +1,8 @@
 """Coleccionable de hierba."""
+import math
+
+import pygame
+
 from src import config
 from src.utils import cargar_imagen
 
@@ -12,8 +16,21 @@ class Hierba:
         )
         self.rect = self.imagen.get_rect(topleft=(x, y))
         self.comida = False
+        # Desfase por posicion para que no floten todas al unisono
+        self.fase = (x * 0.07) % (math.pi * 2)
+        self.tiempo = 0
 
-    def dibujar(self, pantalla, camara_x=0):
+    def actualizar(self):
+        self.tiempo += 1
+
+    def dibujar(self, pantalla, camara_x=0, halo=None):
         if self.comida:
             return
-        pantalla.blit(self.imagen, (self.rect.x - camara_x, self.rect.y))
+        flotar = math.sin(self.tiempo * 0.06 + self.fase) * 4
+        x = self.rect.x - camara_x
+        y = self.rect.y + flotar
+
+        if halo is not None:
+            pantalla.blit(halo, (x + self.rect.width // 2 - halo.get_width() // 2,
+                                 y + self.rect.height // 2 - halo.get_height() // 2))
+        pantalla.blit(self.imagen, (x, y))

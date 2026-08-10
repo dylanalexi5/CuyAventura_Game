@@ -1,4 +1,8 @@
 """Enemigo perro con patrullaje oscilante."""
+import math
+
+import pygame
+
 from src import config
 from src.utils import cargar_imagen
 
@@ -16,8 +20,10 @@ class Perro:
         self.velocidad = velocidad if velocidad is not None else config.PERRO_VELOCIDAD
         self.direccion = 1
         self.movimiento_oscilante = True
+        self.tiempo = 0
 
     def mover(self):
+        self.tiempo += 1
         self.rect.x += self.direccion * self.velocidad
         limite_der = self.posicion_inicial + self.rango_movimiento
         limite_izq = self.posicion_inicial - self.rango_movimiento
@@ -25,6 +31,7 @@ class Perro:
             self.direccion *= -1
 
     def dibujar(self, pantalla, camara_x=0):
-        import pygame
+        # Trote: pequeno rebote vertical
+        bob = int(abs(math.sin(self.tiempo * 0.18)) * 3)
         imagen = self.imagen if self.direccion > 0 else pygame.transform.flip(self.imagen, True, False)
-        pantalla.blit(imagen, (self.rect.x - camara_x, self.rect.y))
+        pantalla.blit(imagen, (self.rect.x - camara_x, self.rect.y - bob))

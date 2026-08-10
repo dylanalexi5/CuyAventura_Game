@@ -1,7 +1,7 @@
 """Sistema de audio: musica opcional + SFX sinteticos generados en memoria.
 
 No depende de archivos de audio para los efectos (asi no tenemos problemas de licencia
-ni de assets faltantes). La musica de fondo sigue viniendo de assets/Music.mp3.
+ni de assets faltantes). La musica de fondo viene de assets/Music.ogg.
 """
 import math
 import struct
@@ -32,7 +32,8 @@ def inicializar():
     _sfx['meta'] = _construir_sonido(_curva_meta)
     _sfx['menu'] = _construir_sonido(_curva_menu)
 
-    _musica_ruta = resource_path('assets/Music.mp3')
+    # OGG en vez de MP3: es el unico formato de musica que pygbag admite en web.
+    _musica_ruta = resource_path('assets/Music.ogg')
     try:
         pygame.mixer.music.load(_musica_ruta)
         _musica_disponible = True

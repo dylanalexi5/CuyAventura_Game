@@ -1,134 +1,121 @@
-"""Cuyaventura Pastusa - punto de entrada.
+"""Cuyaventura Pastusa - escenas y loop principal.
 
-Loop principal asincronico: funciona igual como aplicacion de escritorio
-(python src/main.py) y como build web (pygbag src/main.py).
+El loop es asincronico: el mismo codigo corre como app de escritorio
+(python main.py) y como build web con pygbag (pygbag .).
 """
 import asyncio
-import sys
+import math
 import os
+import sys
 
-# Permitir ejecucion directa (`python src/main.py`) y como modulo (`python -m src.main`).
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pygame
 
-from src import audio, config
-from src.nivel import Nivel
-from src.utils import cargar_imagen, mostrar_texto
+from src import audio, config, fx, theme, ui
+from src.nivel import DISENIOS, Nivel
+from src.utils import cargar_imagen
 
 
-# Estado global compartido entre escenas
 class Juego:
+    """Estado compartido entre escenas."""
+
     def __init__(self):
         self.pantalla = pygame.display.set_mode((config.ANCHO, config.ALTO))
         pygame.display.set_caption(config.TITULO)
-        icono = cargar_imagen('cuy.png', tamano=(32, 32), color_fallback=config.MARRON)
-        pygame.display.set_icon(icono)
+        pygame.display.set_icon(cargar_imagen('cuy.png', tamano=(32, 32),
+                                              color_fallback=config.MARRON))
         self.reloj = pygame.time.Clock()
         self.musica_on = True
         self.escena = None
         self.corriendo = True
         self.nivel_actual = 1
+        self.transicion = fx.Transicion(duracion=16)
+        self.fondo_menu = ui.FondoAnimado(config.ANCHO, config.ALTO)
 
-    def ir_a(self, escena):
-        self.escena = escena
+    def ir_a(self, escena, con_transicion=True):
+        if con_transicion:
+            self.transicion.iniciar(lambda: setattr(self, 'escena', escena))
+        else:
+            self.escena = escena
 
     def salir(self):
         self.corriendo = False
 
 
-# ---------- utilidades UI ----------
-
-def dibujar_boton(pantalla, rect, texto, mouse_pos, activo=True):
-    hover = rect.collidepoint(mouse_pos) and activo
-    color_fondo = config.VERDE if hover else (60, 60, 60)
-    color_texto = config.BLANCO
-    pygame.draw.rect(pantalla, color_fondo, rect, border_radius=8)
-    pygame.draw.rect(pantalla, config.BLANCO, rect, 2, border_radius=8)
-    mostrar_texto(pantalla, texto, 26, rect.center, color_texto)
-    return hover
-
-
-def dibujar_popup(pantalla, titulo, lineas):
-    ancho, alto = 520, 260
-    x, y = (config.ANCHO - ancho) // 2, (config.ALTO - alto) // 2
-    overlay = pygame.Surface((config.ANCHO, config.ALTO), pygame.SRCALPHA)
-    overlay.fill((0, 0, 0, 140))
-    pantalla.blit(overlay, (0, 0))
-    rect = pygame.Rect(x, y, ancho, alto)
-    pygame.draw.rect(pantalla, config.BLANCO, rect, border_radius=16)
-    pygame.draw.rect(pantalla, config.MARRON, rect, 4, border_radius=16)
-    mostrar_texto(pantalla, titulo, 34, (x + ancho // 2, y + 40), config.MARRON)
-    for i, linea in enumerate(lineas):
-        mostrar_texto(pantalla, linea, 24, (x + ancho // 2, y + 100 + i * 34), config.NEGRO)
-    btn_cerrar = pygame.Rect(x + ancho - 40, y + 10, 30, 30)
-    pygame.draw.rect(pantalla, config.ROJO, btn_cerrar, border_radius=8)
-    mostrar_texto(pantalla, 'X', 24, btn_cerrar.center, config.BLANCO)
-    return btn_cerrar
-
-
-# ---------- escenas ----------
+# ------------------------------------------------------------------ escenas
 
 class EscenaMenu:
-    """Menu principal o menu en pausa (se comparten con el flag es_pausa)."""
+    """Menu principal y menu de pausa (misma clase, distinto contenido)."""
 
-    def __init__(self, juego, es_pausa=False):
+    def __init__(self, juego, es_pausa=False, escena_pausada=None):
         self.juego = juego
         self.es_pausa = es_pausa
-        self.popup_activo = None  # 'objetivo' | 'controles' | 'acerca' | None
-        self._escena_pausada = None
-        self._construir_opciones()
+        self.escena_pausada = escena_pausada
+        self.popup = None
+        self.tiempo = 0
+        self._construir()
 
-    def _construir_opciones(self):
-        estado_musica = 'On' if self.juego.musica_on else 'Off'
+    def _construir(self):
+        estado = 'ON' if self.juego.musica_on else 'OFF'
         if self.es_pausa:
-            self.opciones = [
-                ('Continuar', 'continuar'),
-                ('Como jugar', 'objetivo'),
-                ('Controles', 'controles'),
-                (f'Musica: {estado_musica}', 'musica'),
-                ('Menu principal', 'menu_principal'),
+            defs = [
+                ('Continuar', 'continuar', True, '>'),
+                ('Como jugar', 'objetivo', False, '?'),
+                (f'Musica: {estado}', 'musica', False, '~'),
+                ('Menu principal', 'menu_principal', False, '<'),
             ]
+            inicio_y = 210
         else:
-            self.opciones = [
-                ('Jugar', 'jugar'),
-                ('Como jugar', 'objetivo'),
-                ('Controles', 'controles'),
-                ('Acerca de', 'acerca'),
-                (f'Musica: {estado_musica}', 'musica'),
-                ('Salir', 'salir'),
+            defs = [
+                ('Jugar', 'jugar', True, '>'),
+                ('Como jugar', 'objetivo', False, '?'),
+                ('Controles', 'controles', False, '#'),
+                ('Acerca de', 'acerca', False, 'i'),
+                (f'Musica: {estado}', 'musica', False, '~'),
+                ('Salir', 'salir', False, 'x'),
             ]
+            inicio_y = 232
+        self.lista = ui.ListaBotones(defs, config.ANCHO // 2, inicio_y, separacion=58)
+
+    # -- eventos
 
     def manejar_evento(self, evento):
         if evento.type == pygame.QUIT:
             self.juego.salir()
             return
-        if evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
-            if self.popup_activo:
-                self.popup_activo = None
-            elif self.es_pausa:
-                self._reanudar()
-            return
-        mouse_click = (
-            (evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1)
-            or (evento.type == pygame.KEYDOWN and evento.key in (pygame.K_RETURN, pygame.K_SPACE))
-        )
-        if not mouse_click:
+        if self.juego.transicion.bloquea_input:
             return
 
-        mouse = pygame.mouse.get_pos()
-
-        if self.popup_activo:
-            if self._btn_cerrar_popup and self._btn_cerrar_popup.collidepoint(mouse):
-                self.popup_activo = None
-                audio.reproducir('menu')
-            return
-
-        for rect, (_, accion) in zip(self._rects_opciones, self.opciones):
-            if rect.collidepoint(mouse):
-                self._ejecutar(accion)
+        if evento.type == pygame.KEYDOWN:
+            if evento.key == pygame.K_ESCAPE:
+                if self.popup:
+                    self.popup = None
+                elif self.es_pausa:
+                    self._reanudar()
                 return
+            if self.popup:
+                if evento.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    self.popup = None
+                return
+            if evento.key in (pygame.K_UP, pygame.K_w):
+                self.lista.mover(-1)
+                audio.reproducir('menu')
+            elif evento.key in (pygame.K_DOWN, pygame.K_s):
+                self.lista.mover(1)
+                audio.reproducir('menu')
+            elif evento.key in (pygame.K_RETURN, pygame.K_SPACE):
+                self._ejecutar(self.lista.activar_actual())
+
+        elif evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+            if self.popup:
+                self.popup = None
+                audio.reproducir('menu')
+                return
+            accion = self.lista.click(pygame.mouse.get_pos())
+            if accion:
+                self._ejecutar(accion)
 
     def _ejecutar(self, accion):
         audio.reproducir('menu')
@@ -142,62 +129,118 @@ class EscenaMenu:
         elif accion == 'musica':
             self.juego.musica_on = not self.juego.musica_on
             audio.musica_toggle(self.juego.musica_on)
-            self._construir_opciones()
+            indice = self.lista.indice
+            self._construir()
+            self.lista.indice = indice
+            self.lista._sincronizar_foco()
         elif accion == 'salir':
             self.juego.salir()
-        elif accion in ('objetivo', 'controles', 'acerca'):
-            self.popup_activo = accion
+        else:
+            self.popup = accion
 
     def _reanudar(self):
-        self.juego.ir_a(self._escena_pausada)
+        if self.escena_pausada is not None:
+            self.juego.ir_a(self.escena_pausada)
+        else:
+            self.juego.ir_a(EscenaMenu(self.juego, es_pausa=False))
+
+    # -- update / dibujo
 
     def actualizar(self):
-        pass
+        self.tiempo += 1
+        self.juego.fondo_menu.actualizar()
+        self.lista.apuntar_a_mouse(pygame.mouse.get_pos())
+        self.lista.actualizar(pygame.mouse.get_pos())
 
     def dibujar(self):
-        pantalla = self.juego.pantalla
-        pantalla.fill(config.CELESTE)
-        # Nubes decorativas
-        for i, cx in enumerate([120, 500, 700, 300, 650]):
-            cy = 80 + (i * 30) % 90
-            pygame.draw.ellipse(pantalla, config.BLANCO, (cx, cy, 90, 34))
-            pygame.draw.ellipse(pantalla, config.BLANCO, (cx + 20, cy - 10, 70, 30))
+        p = self.juego.pantalla
+        if self.es_pausa and self.escena_pausada is not None:
+            self.escena_pausada.dibujar()
+            ui.oscurecer(p, 190)
+        else:
+            self.juego.fondo_menu.dibujar(p)
 
-        titulo = 'CUYAVENTURA PASTUSA' if not self.es_pausa else 'PAUSA'
-        mostrar_texto(pantalla, titulo, 54, (config.ANCHO // 2, 100), config.MARRON)
+        self._dibujar_titulo(p)
+        self.lista.dibujar(p)
+
         if not self.es_pausa:
-            mostrar_texto(pantalla, 'Plataformas 2D andinas', 22, (config.ANCHO // 2, 140), config.MARRON_OSCURO)
+            theme.texto(p, 'Flechas para navegar  ·  ENTER para elegir', 14,
+                        (config.ANCHO // 2, config.ALTO - 26), theme.TEXTO_TENUE,
+                        estilo='regular')
 
-        mouse = pygame.mouse.get_pos()
-        self._rects_opciones = []
-        n = len(self.opciones)
-        base_y = 200
-        for i, (etiqueta, _) in enumerate(self.opciones):
-            rect = pygame.Rect(config.ANCHO // 2 - 160, base_y + i * 55, 320, 44)
-            self._rects_opciones.append(rect)
-            dibujar_boton(pantalla, rect, etiqueta, mouse)
+        if self.popup:
+            self._dibujar_popup(p)
 
-        self._btn_cerrar_popup = None
-        if self.popup_activo == 'objetivo':
-            self._btn_cerrar_popup = dibujar_popup(pantalla, 'OBJETIVO', [
-                'Guia al cuy hasta la meta dorada.',
-                'Come toda la hierba del nivel.',
-                'Esquiva perros, rocas y casas.',
-                'Aprovecha el DOBLE SALTO.',
-            ])
-        elif self.popup_activo == 'controles':
-            self._btn_cerrar_popup = dibujar_popup(pantalla, 'CONTROLES', [
-                'Flechas / A / D : Moverse',
-                'Espacio / Flecha arriba : Saltar',
-                '(pulsa dos veces = doble salto)',
-                'ESC : Pausa / Menu',
-            ])
-        elif self.popup_activo == 'acerca':
-            self._btn_cerrar_popup = dibujar_popup(pantalla, 'ACERCA DE', [
+    def _dibujar_titulo(self, p):
+        if self.es_pausa:
+            theme.texto(p, 'PAUSA', 62, (config.ANCHO // 2, 140), theme.TEXTO, estilo='display')
+            return
+
+        # Titulo con leve flotacion
+        flot = math.sin(self.tiempo * 0.03) * 4
+        cx, cy = config.ANCHO // 2, 118 + flot
+
+        # Resplandor detras del titulo
+        halo = fx.brillo_radial(560, 190, theme.NARANJA, intensidad=52)
+        p.blit(halo, (cx - halo.get_width() // 2, cy - halo.get_height() // 2))
+
+        theme.texto(p, 'CUYAVENTURA', 78, (cx, cy - 16), theme.DORADO,
+                    estilo='display', desplazamiento_sombra=4)
+        theme.texto(p, 'PASTUSA', 46, (cx, cy + 40), theme.TEXTO,
+                    estilo='display', desplazamiento_sombra=3)
+        theme.texto(p, 'UN CUY  ·  DOS VALLES  ·  MUCHOS PERROS', 13,
+                    (cx, cy + 76), theme.VERDE_MENTA, estilo='regular')
+
+    def _dibujar_popup(self, p):
+        contenidos = {
+            'objetivo': ('COMO JUGAR', [
+                'Guia al cuy hasta la bandera dorada.',
+                'Come TODA la hierba antes de llegar.',
+                'Esquiva a los perros: cada golpe cuesta vida.',
+                'Usa el doble salto para las terrazas altas.',
+            ]),
+            'controles': ('CONTROLES', [
+                ('Flechas  o  A / D', 'Moverse'),
+                ('Espacio  o  W', 'Saltar'),
+                ('Espacio  x2', 'Doble salto'),
+                ('ESC', 'Pausa'),
+            ]),
+            'acerca': ('ACERCA DE', [
                 'Cuyaventura Pastusa',
-                'Un cuy andino en aventura.',
-                'Autor: Dylan Rivera',
-            ])
+                'Plataformas 2D con Python y Pygame.',
+                '',
+                'Desarrollado por Dylan Rivera',
+            ]),
+        }
+        titulo, lineas = contenidos[self.popup]
+
+        ui.oscurecer(p, 165)
+        ancho, alto = 540, 290
+        rect = pygame.Rect((config.ANCHO - ancho) // 2, (config.ALTO - alto) // 2, ancho, alto)
+        ui.panel(p, rect, alpha=245, color_borde=theme.PANEL_CLARO)
+
+        theme.texto(p, titulo, 34, (rect.centerx, rect.y + 46), theme.DORADO, estilo='display')
+        pygame.draw.line(p, theme.PANEL_CLARO, (rect.x + 50, rect.y + 72),
+                         (rect.right - 50, rect.y + 72), 2)
+
+        if self.popup == 'controles':
+            # Dos columnas: tecla a la derecha de su columna, accion a la izquierda
+            col_tecla = rect.centerx - 18
+            col_accion = rect.centerx + 18
+            for i, (tecla, accion) in enumerate(lineas):
+                y = rect.y + 112 + i * 34
+                ancho_tecla = theme.medir(tecla, 19)[0]
+                theme.texto(p, tecla, 19, (col_tecla - ancho_tecla, y - 11),
+                            theme.DORADO_CLARO, centrado=False, sombra=False)
+                theme.texto(p, accion, 19, (col_accion, y - 11), theme.TEXTO_SUAVE,
+                            estilo='regular', centrado=False, sombra=False)
+        else:
+            for i, linea in enumerate(lineas):
+                theme.texto(p, linea, 20, (rect.centerx, rect.y + 112 + i * 34),
+                            theme.TEXTO_SUAVE, estilo='regular', sombra=False)
+
+        theme.texto(p, 'Click o ENTER para cerrar', 13,
+                    (rect.centerx, rect.bottom - 26), theme.TEXTO_TENUE, estilo='regular')
 
 
 class EscenaJugar:
@@ -205,25 +248,26 @@ class EscenaJugar:
         self.juego = juego
         self.nivel = Nivel(juego.pantalla, juego.nivel_actual)
         self.completado = False
-        self.frames_espera_completado = 0
+        self.frames_completado = 0
+        self.intro = 60  # frames de cartel de inicio de nivel
 
     def manejar_evento(self, evento):
         if evento.type == pygame.QUIT:
             self.juego.salir()
             return
+        if self.juego.transicion.bloquea_input:
+            return
         if evento.type == pygame.KEYDOWN:
             if evento.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
-                if not self.completado:
+                if not self.completado and self.intro <= 0:
                     self.nivel.cuy.saltar()
             elif evento.key == pygame.K_ESCAPE:
-                menu_pausa = EscenaMenu(self.juego, es_pausa=True)
-                menu_pausa._escena_pausada = self
-                self.juego.ir_a(menu_pausa)
+                self.juego.ir_a(EscenaMenu(self.juego, es_pausa=True, escena_pausada=self),
+                                con_transicion=False)
             elif evento.key == pygame.K_RETURN and self.completado:
                 self._avanzar()
 
     def _avanzar(self):
-        from src.nivel import DISENIOS
         siguiente = self.juego.nivel_actual + 1
         if siguiente in DISENIOS:
             self.juego.nivel_actual = siguiente
@@ -232,16 +276,24 @@ class EscenaJugar:
             self.juego.ir_a(EscenaFinal(self.juego, victoria=True))
 
     def actualizar(self):
-        if self.completado:
+        self.nivel.actualizar_efectos()
+
+        if self.intro > 0:
+            self.intro -= 1
             return
+        if self.completado:
+            self.frames_completado += 1
+            return
+
         teclas = pygame.key.get_pressed()
         self.nivel.cuy.mover(teclas)
         self.nivel.actualizar_fisica()
         self.nivel.resolver_colisiones_solidas()
         self.nivel.actualizar_enemigos()
-        resultado = self.nivel.procesar_perros()
-        if resultado == 'game_over':
-            self.juego.ir_a(EscenaFinal(self.juego, victoria=False, nivel=self.juego.nivel_actual))
+
+        if self.nivel.procesar_perros() == 'game_over':
+            self.juego.ir_a(EscenaFinal(self.juego, victoria=False,
+                                        nivel=self.juego.nivel_actual))
             return
         self.nivel.procesar_hierbas()
         if self.nivel.intentar_completar():
@@ -250,45 +302,79 @@ class EscenaJugar:
 
     def dibujar(self):
         self.nivel.dibujar()
-        if self.completado:
-            overlay = pygame.Surface((config.ANCHO, config.ALTO), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 140))
-            self.juego.pantalla.blit(overlay, (0, 0))
-            mostrar_texto(self.juego.pantalla, 'Nivel completado!', 56,
-                          (config.ANCHO // 2, config.ALTO // 2 - 30), config.DORADO)
-            mostrar_texto(self.juego.pantalla, 'Presiona ENTER para continuar', 26,
-                          (config.ANCHO // 2, config.ALTO // 2 + 30), config.BLANCO)
+        if self.intro > 0:
+            self._dibujar_intro()
+        elif self.completado:
+            self._dibujar_completado()
+
+    def _dibujar_intro(self):
+        p = self.juego.pantalla
+        # Entra y sale con fundido
+        t = min(1.0, (60 - self.intro) / 12) if self.intro > 12 else self.intro / 12
+        alpha = int(255 * t)
+        ui.oscurecer(p, int(120 * t))
+        theme.texto(p, f'NIVEL {self.nivel.numero}', 58, (config.ANCHO // 2, config.ALTO // 2 - 16),
+                    theme.DORADO, estilo='display', alpha=alpha)
+        theme.texto(p, self.nivel.nombre, 24, (config.ANCHO // 2, config.ALTO // 2 + 30),
+                    theme.TEXTO, alpha=alpha)
+
+    def _dibujar_completado(self):
+        p = self.juego.pantalla
+        ui.oscurecer(p, 170)
+        t = min(1.0, self.frames_completado / 22)
+        escala = fx.ease_out_back(t)
+
+        cx, cy = config.ANCHO // 2, config.ALTO // 2
+        halo = fx.brillo_radial(460, 240, theme.DORADO, intensidad=70)
+        p.blit(halo, (cx - halo.get_width() // 2, cy - halo.get_height() // 2))
+
+        theme.texto(p, 'NIVEL COMPLETADO', int(52 * escala), (cx, cy - 30),
+                    theme.DORADO, estilo='display')
+        total = len(self.nivel.hierbas)
+        theme.texto(p, f'Hierba recolectada: {total}/{total}', 22, (cx, cy + 22), theme.TEXTO)
+
+        if self.frames_completado > 24:
+            parpadeo = 0.6 + 0.4 * math.sin(self.frames_completado * 0.12)
+            theme.texto(p, 'Presiona ENTER para continuar', 19, (cx, cy + 74),
+                        theme.VERDE_MENTA, alpha=int(255 * parpadeo))
 
 
 class EscenaFinal:
-    """Pantalla de Game Over o Victoria con opciones."""
-
     def __init__(self, juego, victoria, nivel=None):
         self.juego = juego
         self.victoria = victoria
         self.nivel = nivel
-        self.opciones = [
-            ('Reintentar', 'reintentar'),
-            ('Menu principal', 'menu'),
-            ('Salir', 'salir'),
-        ]
-        if victoria:
-            self.opciones = self.opciones[1:]  # sin reintentar
-        self._rects = []
+        self.tiempo = 0
+        self.particulas = fx.SistemaParticulas()
+
+        defs = ([('Menu principal', 'menu', True, '<'), ('Salir', 'salir', False, 'x')]
+                if victoria else
+                [('Reintentar', 'reintentar', True, '>'),
+                 ('Menu principal', 'menu', False, '<'),
+                 ('Salir', 'salir', False, 'x')])
+        self.lista = ui.ListaBotones(defs, config.ANCHO // 2, 350, separacion=60)
 
     def manejar_evento(self, evento):
         if evento.type == pygame.QUIT:
             self.juego.salir()
             return
-        if evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE:
-            self.juego.ir_a(EscenaMenu(self.juego, es_pausa=False))
+        if self.juego.transicion.bloquea_input:
             return
-        if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
-            mouse = pygame.mouse.get_pos()
-            for rect, (_, accion) in zip(self._rects, self.opciones):
-                if rect.collidepoint(mouse):
-                    self._ejecutar(accion)
-                    return
+        if evento.type == pygame.KEYDOWN:
+            if evento.key in (pygame.K_UP, pygame.K_w):
+                self.lista.mover(-1)
+                audio.reproducir('menu')
+            elif evento.key in (pygame.K_DOWN, pygame.K_s):
+                self.lista.mover(1)
+                audio.reproducir('menu')
+            elif evento.key in (pygame.K_RETURN, pygame.K_SPACE):
+                self._ejecutar(self.lista.activar_actual())
+            elif evento.key == pygame.K_ESCAPE:
+                self._ejecutar('menu')
+        elif evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+            accion = self.lista.click(pygame.mouse.get_pos())
+            if accion:
+                self._ejecutar(accion)
 
     def _ejecutar(self, accion):
         audio.reproducir('menu')
@@ -300,39 +386,62 @@ class EscenaFinal:
             self.juego.salir()
 
     def actualizar(self):
-        pass
+        self.tiempo += 1
+        self.juego.fondo_menu.actualizar()
+        self.lista.apuntar_a_mouse(pygame.mouse.get_pos())
+        self.lista.actualizar(pygame.mouse.get_pos())
+        self.particulas.actualizar()
+
+        # Confeti continuo en la victoria
+        if self.victoria and self.tiempo % 5 == 0:
+            import random
+            for color in (theme.DORADO, theme.VERDE_MENTA, theme.CIAN, theme.CORAL):
+                self.particulas.emitir(random.uniform(0, config.ANCHO), -10, 1,
+                                       color, velocidad=1.2, vida=150, radio=5,
+                                       gravedad=0.06, direccion=math.pi / 2,
+                                       apertura=0.8)
 
     def dibujar(self):
-        pantalla = self.juego.pantalla
+        p = self.juego.pantalla
+        self.juego.fondo_menu.dibujar(p)
+        ui.oscurecer(p, 120 if self.victoria else 165)
+
+        t = min(1.0, self.tiempo / 20)
+        escala = fx.ease_out_back(t)
+        cx = config.ANCHO // 2
+
         if self.victoria:
-            pantalla.fill(config.VERDE_OSCURO)
-            titulo = 'FELICITACIONES!'
-            subtitulo = 'Guiaste al cuy hasta el final'
+            halo = fx.brillo_radial(620, 300, theme.DORADO, intensidad=64)
+            p.blit(halo, (cx - halo.get_width() // 2, 190 - halo.get_height() // 2))
+            theme.texto(p, 'FELICITACIONES', int(66 * escala), (cx, 175),
+                        theme.DORADO, estilo='display')
+            theme.texto(p, 'Guiaste al cuy hasta el final de la aventura', 21,
+                        (cx, 236), theme.TEXTO)
+            theme.texto(p, f'{len(DISENIOS)} niveles completados', 16, (cx, 274),
+                        theme.VERDE_MENTA, estilo='regular')
         else:
-            pantalla.fill(config.AZUL_NOCHE)
-            titulo = 'GAME OVER'
-            subtitulo = f'Nivel {self.nivel}' if self.nivel else ''
+            theme.texto(p, 'GAME OVER', int(66 * escala), (cx, 180),
+                        theme.CORAL, estilo='display')
+            if self.nivel:
+                nombre = DISENIOS[self.nivel]['nombre']
+                theme.texto(p, f'Caiste en el nivel {self.nivel}  ·  {nombre}', 20,
+                            (cx, 240), theme.TEXTO_SUAVE)
+            theme.texto(p, 'Los perros ganaron esta vez', 16, (cx, 274),
+                        theme.TEXTO_TENUE, estilo='regular')
 
-        mostrar_texto(pantalla, titulo, 64, (config.ANCHO // 2, 160), config.BLANCO)
-        if subtitulo:
-            mostrar_texto(pantalla, subtitulo, 30, (config.ANCHO // 2, 220), config.BLANCO)
-
-        mouse = pygame.mouse.get_pos()
-        self._rects = []
-        for i, (etiqueta, _) in enumerate(self.opciones):
-            rect = pygame.Rect(config.ANCHO // 2 - 140, 320 + i * 60, 280, 46)
-            self._rects.append(rect)
-            dibujar_boton(pantalla, rect, etiqueta, mouse)
+        self.particulas.dibujar(p)
+        self.lista.dibujar(p)
 
 
-# ---------- loop principal ----------
+# ------------------------------------------------------------ loop principal
 
 async def bucle_principal():
     pygame.init()
     audio.inicializar()
 
     juego = Juego()
-    juego.ir_a(EscenaMenu(juego, es_pausa=False))
+    juego.escena = EscenaMenu(juego, es_pausa=False)
+    juego.transicion.entrar()
     audio.musica_reproducir()
 
     while juego.corriendo:
@@ -340,12 +449,16 @@ async def bucle_principal():
             juego.escena.manejar_evento(evento)
             if not juego.corriendo:
                 break
+
         if juego.corriendo:
+            juego.transicion.actualizar()
             juego.escena.actualizar()
             juego.escena.dibujar()
+            juego.transicion.dibujar(juego.pantalla)
             pygame.display.flip()
+
         juego.reloj.tick(config.FPS)
-        # Punto de cesion cooperativa: obligatorio en pygbag, inofensivo en escritorio.
+        # Cesion cooperativa: obligatoria en pygbag, inofensiva en escritorio.
         await asyncio.sleep(0)
 
     pygame.quit()

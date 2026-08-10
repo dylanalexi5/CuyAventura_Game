@@ -42,6 +42,10 @@ META_ALTO = 120
 # Camara
 CAMARA_OFFSET_X = 400
 
+# Fondo: cuanto mas ancho que la pantalla se carga, para poder desplazarlo
+# con parallax sin repetirlo.
+FONDO_ESCALA = 1.35
+
 # Colores (RGB)
 CELESTE = (135, 206, 250)
 MARRON = (139, 69, 19)
