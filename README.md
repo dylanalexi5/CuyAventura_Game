@@ -1,110 +1,135 @@
 # Cuyaventura Pastusa
 
-PARA EJECUTAR, INGRESAR AL LINK EN LA CARPETA LLAMADA "EJECUTABLE"
+Juego de plataformas 2D con temática andina, hecho en Python + Pygame. Guiá a un cuy a través de dos niveles esquivando perros, saltando terrazas y recolectando toda la hierba para llegar a la meta.
 
-¡Bienvenido a Cuyaventura Pastusa!
+Corre como aplicación de escritorio y también compila a WebAssembly para jugarse directo en el navegador.
 
-Este es un juego de plataformas 2D desarrollado en Python con Pygame, inspirado en los clásicos de Mario Bros, pero con temática andina y personajes típicos de la región de Pasto, Colombia.
+![Menú principal](docs/screenshots/01_menu.png)
 
-## Características principales
-- **Protagonista:** Un cuy (conejillo de indias) que debe llegar a la meta.
-- **Enemigos:** Perros que patrullan y persiguen al cuy. En el nivel 2 hay más perros y mayor dificultad.
-- **Obstáculos:** Rocas y casas ubicadas estratégicamente en cada nivel.
-- **Plataformas:** Terrazas de diferentes alturas y posiciones en cada nivel.
-- **Coleccionables:** Hierbas que el cuy debe recolectar para poder ganar el nivel.
-- **Meta:** Una bandera dorada al final de cada nivel.
-- **Cámara desplazable:** El escenario se mueve siguiendo al cuy.
-- **Doble salto:** El cuy puede saltar dos veces en el aire.
-- **Menú principal:** Con opciones de jugar, instrucciones, controles, acerca de, activar/desactivar música y salir.
-- **Menú en juego:** Accesible con ESC, permite ver instrucciones, controles, acerca de, activar/desactivar música y volver al juego o al menú principal.
-- **Pop-ups informativos:** Ventanas emergentes para instrucciones, controles y acerca de, con botón de cerrar.
-- **Transición automática de niveles:** Al completar un nivel, se pasa automáticamente al siguiente.
-- **Pantalla final:** Mensaje de felicitaciones al completar ambos niveles.
-- **Música de fondo:** Activable/desactivable desde el menú.
+## Gameplay
 
-## Estructura del proyecto
+| Nivel 1 — Valle de Pasto | Nivel 2 — Noche del Galeras |
+|---|---|
+| ![Nivel 1](docs/screenshots/02_nivel1_gameplay.png) | ![Nivel 2](docs/screenshots/03_nivel2_gameplay.png) |
+
+| Game Over | Victoria |
+|---|---|
+| ![Game Over](docs/screenshots/04_game_over.png) | ![Victoria](docs/screenshots/05_victoria.png) |
+
+<p align="center">
+  <img src="docs/screenshots/06_controles.png" width="70%" alt="Pantalla de controles">
+</p>
+
+## Características
+
+**Jugabilidad**
+- Dos niveles con diseño y ambientación propia (día / noche).
+- Doble salto con gravedad y `squash & stretch` en despegue y aterrizaje.
+- Cámara con seguimiento suave (interpolado, no a saltos).
+- Invulnerabilidad temporal con parpadeo tras recibir daño.
+- Hierba coleccionable obligatoria para poder completar el nivel.
+
+**Presentación**
+- Tipografía propia bundleada (Big Shoulders + Outfit, licencia OFL) — se ve igual en todos los sistemas.
+- Sistema de partículas: polvo al aterrizar, chispas al recolectar, explosión al recibir daño, confeti en la victoria.
+- Screen shake, viñeta, halos radiales, degradados y sombras proyectadas.
+- Menú con fondo animado: montañas en capas con parallax y partículas flotantes.
+- Botones con animación de hover, foco de teclado y feedback de pulsación.
+- Transiciones con fundido entre escenas y cartel de entrada por nivel.
+- Efectos de sonido sintetizados en código (saltar, daño, recolectar, meta, menú).
+
+**Ingeniería**
+- Loop asincrónico: el mismo código corre en escritorio y en WebAssembly, sin ramas.
+- Máquina de estados de escenas con interfaz uniforme.
+- Diseño de niveles declarativo — agregar un nivel es agregar una entrada a un diccionario.
+- Manejo robusto de assets faltantes: si falta una imagen, el juego sigue con un fallback visible en vez de crashear.
+- Empaquetado listo para escritorio (PyInstaller) y web (pygbag).
+
+## Instalación (escritorio)
+
+Requiere Python 3.9+.
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+## Controles
+
+| Tecla | Acción |
+|---|---|
+| ← → o A / D | Moverse |
+| Espacio / ↑ / W | Saltar |
+| Espacio ×2 | Doble salto |
+| ESC | Pausa |
+| Enter | Confirmar / avanzar |
+| Mouse | Navegar los menús |
+
+## Jugar en el navegador (pygbag)
+
+```bash
+pip install -r requirements-build.txt
+pygbag .
+```
+
+Abrí `http://localhost:8000`.
+
+> **Importante:** el comando se corre sobre la **raíz del proyecto** (`pygbag .`), no sobre `src/main.py`. pygbag empaqueta en el sistema de archivos virtual la carpeta que contiene el `main.py` que se le pasa; apuntándole a `src/` la carpeta `assets/` quedaría afuera y el juego arrancaría en una pantalla gris congelada.
+
+Para generar la build estática (publicable en GitHub Pages, itch.io, etc.):
+
+```bash
+pygbag --build .
+# resultado en build/web/
+```
+
+## Generar ejecutable de escritorio
+
+```bash
+pip install -r requirements-build.txt
+pyinstaller Cuyaventura.spec
+# resultado en dist/Cuyaventura(.exe)
+```
+
+El `.spec` embebe `assets/` dentro del ejecutable; las rutas se resuelven con `resource_path()` (`src/utils.py`), compatible con el modo `onefile` de PyInstaller (`sys._MEIPASS`).
+
+## Estructura
 
 ```
-├── README.md
-├── assets/
-│   ├── casa.png
-│   ├── cuy.png
-│   ├── fondo1.jpg
-│   ├── fondo2.jpg
-│   ├── hierba.png
-│   ├── Music.mp3
-│   ├── perro.png
-│   └── roca.png
-├── docs/
+├── main.py            # Entrypoint (raíz, requerido por pygbag)
+├── pygbag.ini         # Config del build web
+├── Cuyaventura.spec   # Config de PyInstaller
 ├── src/
-│   ├── __init__.py
-│   ├── cuy.py
-│   ├── hierba.py
-│   ├── main.py
-│   ├── nivel.py
-│   ├── perro.py
-│   ├── utils.py
-│   └── __pycache__/
-└── ...
+│   ├── main.py        # Escenas y loop principal async
+│   ├── config.py      # Constantes de física, tamaños y colores
+│   ├── theme.py       # Paleta y tipografía
+│   ├── ui.py          # Botones, paneles, fondo animado
+│   ├── fx.py          # Partículas, easing, transiciones, gradientes
+│   ├── nivel.py       # Nivel, colisiones, cámara, HUD
+│   ├── cuy.py         # Personaje jugable
+│   ├── perro.py       # Enemigo
+│   ├── hierba.py      # Coleccionable
+│   ├── audio.py       # SFX sintéticos + música
+│   └── utils.py       # resource_path, caches de imágenes/fuentes
+├── assets/
+│   ├── fonts/         # Big Shoulders + Outfit (OFL)
+│   └── *.png/.jpg/.ogg
+└── docs/screenshots/
 ```
-
-## Instalación y ejecución
-
-1. **Requisitos:**
-   - Python 3.8 o superior
-   - Pygame 2.x
-
-2. **Instala las dependencias:**
-   ```bash
-   pip install pygame
-   ```
-
-3. **Ejecuta el juego:**
-   ```bash
-   python src/main.py
-   ```
-
-## Cómo jugar
-- **Objetivo:** Ayuda al cuy a llegar a la meta dorada recolectando todas las hierbas y evitando a los perros y obstáculos.
-- **Controles:**
-  - Flechas izquierda/derecha o A/D: Moverse
-  - Espacio o Flecha arriba: Saltar (doble salto)
-  - ESC: Menú en juego
-  - Mouse: Navegar por los menús y pop-ups
-- **Música:** Puedes activar o desactivar la música desde el menú principal o el menú en juego.
-
-## Niveles
-- **Nivel 1:**
-  - Obstáculos y enemigos básicos, terrazas y rocas en posiciones iniciales.
-- **Nivel 2:**
-  - Mayor dificultad: más perros, terrazas y rocas en nuevas posiciones, y un perro adicional.
-  - El diseño del nivel 2 es diferente y más desafiante.
-
-## Menús y pop-ups
-- **Menú principal:**
-  - Jugar: Inicia el juego desde el primer nivel.
-  - Cómo jugar: Muestra el objetivo del juego.
-  - Controles: Explica los controles.
-  - Acerca de: Información del autor y el proyecto.
-  - Música: Activa o desactiva la música de fondo.
-  - Salir: Cierra el juego.
-- **Menú en juego:**
-  - Accesible con ESC.
-  - Permite ver instrucciones, controles, acerca de, activar/desactivar música, volver al juego o al menú principal.
-- **Pop-ups:**
-  - Ventanas emergentes con información, cerrables con un botón "X".
-
-## Créditos
-- **Autor:** Dylan Rivera
-- **Kodland 2025**
-- **Imágenes y música:** Incluidas en la carpeta `assets/`.
 
 ## Notas técnicas
-- El código está modularizado en clases: `Cuy`, `Perro`, `Hierba`, `Nivel` y utilidades.
-- El juego utiliza cámara desplazable y lógica de colisiones robusta.
-- El menú y los pop-ups están implementados con soporte para teclado y mouse.
-- El juego es fácilmente ampliable para más niveles o mecánicas.
 
----
+- **Audio en formato OGG.** pygbag rechaza MP3 en el build web (`ERROR: MP3 audio format is not allowed on web`). La música se convirtió a OGG Vorbis mono 22 kHz: de 9.5 MB a 2.5 MB, misma duración.
+- **Los SFX no son archivos.** Se generan en memoria con `pygame.mixer.Sound(buffer=...)` a partir de curvas matemáticas, así que no hay WAVs en el repo ni dependencias de licencias.
+- **Fondos con parallax acotado.** En vez de repetir la imagen (que dejaba costuras verticales visibles), se carga a 1.35× el ancho de pantalla y se desplaza dentro de ese margen proporcionalmente al avance del nivel.
+- **Sin `pygame.time.wait()`.** Todos los mensajes temporales usan contadores de frames, así el loop de eventos nunca se congela y la ventana siempre responde.
 
-¡Disfruta Cuyaventura Pastusa y demuestra tus habilidades de plataformas!
+## Créditos
+
+Desarrollado por **Dylan Rivera**.
+
+Tipografías [Big Shoulders](https://fonts.google.com/specimen/Big+Shoulders+Display) y [Outfit](https://fonts.google.com/specimen/Outfit) bajo licencia SIL Open Font License (copias en `assets/fonts/`).
+
+## Licencia
+
+GPL-3.0 — ver [LICENSE](LICENSE).

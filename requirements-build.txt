@@ -1,0 +1,6 @@
+# Dependencias adicionales para generar builds
+# Escritorio (Windows/Mac/Linux):
+pyinstaller>=6.0
+
+# Web (WebAssembly, jugable en el navegador):
+pygbag>=0.9
