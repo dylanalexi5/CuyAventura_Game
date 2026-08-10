@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Entornos virtuales
+venv/
+env/
+.venv/
+.env
+
+# PyInstaller
+build/
+dist/
+*.manifest
+
+# Pygbag / web build
+build-web/
+*.apk
+
+# Editores / IDEs
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Coverage / tests
+.pytest_cache/
+.coverage
+htmlcov/

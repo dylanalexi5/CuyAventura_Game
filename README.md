@@ -1,110 +1,109 @@
 # Cuyaventura Pastusa
 
-PARA EJECUTAR, INGRESAR AL LINK EN LA CARPETA LLAMADA "EJECUTABLE"
+Un juego de plataformas 2D con temática andina, hecho en Python + Pygame. Guía a un cuy a través de dos niveles esquivando perros, saltando terrazas y recolectando toda la hierba para llegar a la meta.
 
-¡Bienvenido a Cuyaventura Pastusa!
+![Menú principal](docs/screenshots/01_menu.png)
 
-Este es un juego de plataformas 2D desarrollado en Python con Pygame, inspirado en los clásicos de Mario Bros, pero con temática andina y personajes típicos de la región de Pasto, Colombia.
+## Gameplay
 
-## Características principales
-- **Protagonista:** Un cuy (conejillo de indias) que debe llegar a la meta.
-- **Enemigos:** Perros que patrullan y persiguen al cuy. En el nivel 2 hay más perros y mayor dificultad.
-- **Obstáculos:** Rocas y casas ubicadas estratégicamente en cada nivel.
-- **Plataformas:** Terrazas de diferentes alturas y posiciones en cada nivel.
-- **Coleccionables:** Hierbas que el cuy debe recolectar para poder ganar el nivel.
-- **Meta:** Una bandera dorada al final de cada nivel.
-- **Cámara desplazable:** El escenario se mueve siguiendo al cuy.
-- **Doble salto:** El cuy puede saltar dos veces en el aire.
-- **Menú principal:** Con opciones de jugar, instrucciones, controles, acerca de, activar/desactivar música y salir.
-- **Menú en juego:** Accesible con ESC, permite ver instrucciones, controles, acerca de, activar/desactivar música y volver al juego o al menú principal.
-- **Pop-ups informativos:** Ventanas emergentes para instrucciones, controles y acerca de, con botón de cerrar.
-- **Transición automática de niveles:** Al completar un nivel, se pasa automáticamente al siguiente.
-- **Pantalla final:** Mensaje de felicitaciones al completar ambos niveles.
-- **Música de fondo:** Activable/desactivable desde el menú.
+| Nivel 1 (día) | Nivel 2 (noche) |
+|---|---|
+| ![Nivel 1](docs/screenshots/02_nivel1_gameplay.png) | ![Nivel 2](docs/screenshots/03_nivel2_gameplay.png) |
 
-## Estructura del proyecto
+| Game Over | Victoria |
+|---|---|
+| ![Game Over](docs/screenshots/04_game_over.png) | ![Victoria](docs/screenshots/05_victoria.png) |
+
+## Características
+
+- **Dos niveles** con diseños y ambientaciones diferentes (día / noche).
+- **Doble salto** con física de gravedad tuneada.
+- **Cámara con scroll horizontal** y fondo con efecto parallax.
+- **HUD** con corazones de vida, contador de hierba y nivel actual.
+- **Máquina de estados de escenas**: menú → juego → pausa → game over / victoria, con transiciones limpias.
+- **Pantalla de Game Over** con opción de reintentar sin salir del juego.
+- **Efectos de sonido sintéticos** generados en código (saltar, daño, recolectar, meta) — no depende de assets externos.
+- **Invulnerabilidad temporal + parpadeo** tras recibir daño (evita perder todas las vidas en un solo choque).
+- **Manejo robusto de assets faltantes**: si un archivo de imagen o audio no existe, el juego sigue funcionando con un fallback visible.
+- **Ejecutable listo** para escritorio (PyInstaller) o para navegador (pygbag / WebAssembly).
+
+## Estructura
 
 ```
-├── README.md
-├── assets/
-│   ├── casa.png
-│   ├── cuy.png
-│   ├── fondo1.jpg
-│   ├── fondo2.jpg
-│   ├── hierba.png
-│   ├── Music.mp3
-│   ├── perro.png
-│   └── roca.png
-├── docs/
 ├── src/
-│   ├── __init__.py
-│   ├── cuy.py
-│   ├── hierba.py
-│   ├── main.py
-│   ├── nivel.py
-│   ├── perro.py
-│   ├── utils.py
-│   └── __pycache__/
-└── ...
+│   ├── main.py       # Loop async, escenas y estado del juego
+│   ├── config.py     # Constantes (física, tamaños, colores)
+│   ├── nivel.py      # Nivel, colisiones, dibujo y HUD
+│   ├── cuy.py        # Personaje jugable
+│   ├── perro.py      # Enemigo
+│   ├── hierba.py     # Coleccionable
+│   ├── audio.py      # SFX sintéticos + música de fondo
+│   └── utils.py      # resource_path, cache de imágenes/fuentes
+├── assets/           # Imágenes y música
+├── docs/screenshots/ # Capturas usadas en este README
+├── requirements.txt
+├── requirements-build.txt
+└── Cuyaventura.spec  # Configuración de PyInstaller
 ```
 
-## Instalación y ejecución
+## Instalación (escritorio)
 
-1. **Requisitos:**
-   - Python 3.8 o superior
-   - Pygame 2.x
+Requiere Python 3.9+.
 
-2. **Instala las dependencias:**
-   ```bash
-   pip install pygame
-   ```
+```bash
+pip install -r requirements.txt
+python src/main.py
+```
 
-3. **Ejecuta el juego:**
-   ```bash
-   python src/main.py
-   ```
+## Controles
 
-## Cómo jugar
-- **Objetivo:** Ayuda al cuy a llegar a la meta dorada recolectando todas las hierbas y evitando a los perros y obstáculos.
-- **Controles:**
-  - Flechas izquierda/derecha o A/D: Moverse
-  - Espacio o Flecha arriba: Saltar (doble salto)
-  - ESC: Menú en juego
-  - Mouse: Navegar por los menús y pop-ups
-- **Música:** Puedes activar o desactivar la música desde el menú principal o el menú en juego.
+| Tecla | Acción |
+|---|---|
+| ← → o A / D | Moverse |
+| Espacio / ↑ / W | Saltar (2 veces = doble salto) |
+| ESC | Pausa / menú en juego |
+| Enter | Confirmar / avanzar de nivel |
+| Mouse | Navegar los menús |
 
-## Niveles
-- **Nivel 1:**
-  - Obstáculos y enemigos básicos, terrazas y rocas en posiciones iniciales.
-- **Nivel 2:**
-  - Mayor dificultad: más perros, terrazas y rocas en nuevas posiciones, y un perro adicional.
-  - El diseño del nivel 2 es diferente y más desafiante.
+## Correrlo en el navegador (pygbag)
 
-## Menús y pop-ups
-- **Menú principal:**
-  - Jugar: Inicia el juego desde el primer nivel.
-  - Cómo jugar: Muestra el objetivo del juego.
-  - Controles: Explica los controles.
-  - Acerca de: Información del autor y el proyecto.
-  - Música: Activa o desactiva la música de fondo.
-  - Salir: Cierra el juego.
-- **Menú en juego:**
-  - Accesible con ESC.
-  - Permite ver instrucciones, controles, acerca de, activar/desactivar música, volver al juego o al menú principal.
-- **Pop-ups:**
-  - Ventanas emergentes con información, cerrables con un botón "X".
+```bash
+pip install -r requirements-build.txt
+pygbag src/main.py
+```
 
-## Créditos
-- **Autor:** Dylan Rivera
-- **Kodland 2025**
-- **Imágenes y música:** Incluidas en la carpeta `assets/`.
+Abre `http://localhost:8000` en tu navegador. El loop principal ya está construido como `async`, así que no requiere adaptaciones adicionales.
 
-## Notas técnicas
-- El código está modularizado en clases: `Cuy`, `Perro`, `Hierba`, `Nivel` y utilidades.
-- El juego utiliza cámara desplazable y lógica de colisiones robusta.
-- El menú y los pop-ups están implementados con soporte para teclado y mouse.
-- El juego es fácilmente ampliable para más niveles o mecánicas.
+Para publicar la build web (una carpeta estática):
 
----
+```bash
+pygbag --build src/main.py
+# resultado en build/web/
+```
 
-¡Disfruta Cuyaventura Pastusa y demuestra tus habilidades de plataformas!
+## Generar un ejecutable de escritorio
+
+```bash
+pip install -r requirements-build.txt
+pyinstaller Cuyaventura.spec
+# resultado en dist/Cuyaventura(.exe)
+```
+
+El `.spec` empaqueta la carpeta `assets/` dentro del ejecutable; el juego resuelve las rutas con `resource_path()` (`src/utils.py`), compatible con el modo `onefile` de PyInstaller (`sys._MEIPASS`).
+
+## Detalles técnicos
+
+- **Loop asincrónico** (`asyncio.run` + `await asyncio.sleep(0)` por frame): el mismo código corre en escritorio y en WebAssembly, sin ramas.
+- **Escenas como clases** (`EscenaMenu`, `EscenaJugar`, `EscenaFinal`) con la misma interfaz `manejar_evento` / `actualizar` / `dibujar`. Agregar una escena nueva no toca el loop principal.
+- **Diseño de niveles declarativo** (`DISENIOS` en `src/nivel.py`) — agregar un nivel 3 es solo agregar una entrada al diccionario.
+- **Colisiones**: separación entre plataformas donde se puede aterrizar (terrazas, rocas, casas) y empuje horizontal contra sólidos altos.
+- **Sin `pygame.time.wait()` bloqueantes**: los mensajes temporales (nivel completado, hierbas faltantes) usan contadores de frames para no congelar el loop de eventos.
+- **SFX generados en memoria** con `pygame.mixer.Sound(buffer=...)` a partir de curvas matemáticas — nada de archivos WAV en el repo.
+
+## Origen
+
+Proyecto personal desarrollado por Dylan Rivera como ejemplo de diseño de un juego 2D con Python y Pygame: programación orientada a objetos, máquina de estados, física básica y empaquetado multiplataforma.
+
+## Licencia
+
+GPL-3.0 — ver [LICENSE](LICENSE).
