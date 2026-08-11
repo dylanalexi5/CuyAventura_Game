@@ -54,33 +54,88 @@ class Cuy:
             self.escala_x, self.escala_y = 0.78, 1.28
             audio.reproducir('saltar')
 
-    def actualizar_salto(self, terrazas):
-        estaba_en_aire = not self.en_suelo
-        self.rect.y += self.vel_y
-        self.vel_y += config.GRAVEDAD
+    def actualizar_salto(self, plataformas):
+        """Fisica con deteccion de apoyo estable.
+
+        El bug de "vibrar sobre una plataforma" venia de acumular gravedad
+        cada frame y detectar el suelo solo cuando habia solapamiento: al
+        apoyar con bottom == top quedaban adyacentes (sin solape), el frame
+        siguiente caia 1px, re-detectaba y subia -> oscilacion perpetua.
+
+        Ahora: si el cuy esta apoyado (probe corto hacia abajo) y no va
+        subiendo, se lo fija al suelo SIN aplicar gravedad -> queda quieto.
+        Solo cuando esta en el aire se aplica gravedad y se resuelve el
+        aterrizaje por cruce (bottom paso de estar arriba a estar debajo del
+        tope de una plataforma).
+        """
+        estaba_en_suelo = self.en_suelo
+        bottom_previo = self.rect.bottom
+        subiendo = self.vel_y < 0
+
+        if not subiendo:
+            apoyo = self._apoyo_estable(plataformas)
+            if apoyo is not None:
+                self.rect.bottom = apoyo
+                self.vel_y = 0
+                self._aterrizar(estaba_en_suelo)
+                return
+
+        # En el aire: gravedad (con velocidad terminal) + movimiento
         self.acaba_de_aterrizar = False
+        self.en_suelo = False
+        self.vel_y = min(self.vel_y + config.GRAVEDAD, config.VEL_Y_MAX)
+        self.rect.y += self.vel_y
 
-        aterrizo = False
-        if self.rect.y >= config.SUELO_Y:
-            self.rect.y = config.SUELO_Y
-            self.vel_y = 0
-            aterrizo = True
-        else:
-            self.en_suelo = False
-            for terraza in terrazas:
-                if self.rect.colliderect(terraza) and self.vel_y > 0:
-                    self.rect.bottom = terraza.top
-                    self.vel_y = 0
-                    aterrizo = True
-                    break
+        if self.vel_y > 0:
+            superficie = self._superficie_cruzada(plataformas, bottom_previo)
+            if superficie is not None:
+                self.rect.bottom = superficie
+                self.vel_y = 0
+                self._aterrizar(estaba_en_suelo)
 
-        if aterrizo:
-            self.en_suelo = True
-            self.saltos_restantes = config.SALTOS_MAX
-            if estaba_en_aire:
-                self.acaba_de_aterrizar = True
-                # Squash al aterrizar
-                self.escala_x, self.escala_y = 1.3, 0.72
+    def _apoyo_estable(self, plataformas):
+        """Y (tope) de la superficie justo debajo de los pies, o None.
+
+        Usa un margen chico para que 'apoyado' sea estable: mientras el cuy
+        este a <= APOYO_MARGEN px de una superficie sobre la que esta parado,
+        se lo considera apoyado y no se le aplica gravedad.
+        """
+        margen = config.APOYO_MARGEN
+        pies = self.rect.bottom
+        cx = self.rect.centerx
+        candidatos = []
+
+        suelo = config.SUELO_Y + config.CUY_ALTO
+        if abs(pies - suelo) <= margen:
+            candidatos.append(suelo)
+        for plat in plataformas:
+            if plat.left + 2 <= cx <= plat.right - 2 and abs(pies - plat.top) <= margen:
+                candidatos.append(plat.top)
+        return min(candidatos, default=None)
+
+    def _superficie_cruzada(self, plataformas, bottom_previo):
+        """Al caer, Y de la primera superficie que el cuy atraveso este frame."""
+        pies = self.rect.bottom
+        cx = self.rect.centerx
+        mejor = None
+
+        suelo = config.SUELO_Y + config.CUY_ALTO
+        if pies >= suelo:
+            mejor = suelo
+        for plat in plataformas:
+            if plat.left + 2 <= cx <= plat.right - 2:
+                if bottom_previo <= plat.top and pies >= plat.top:
+                    if mejor is None or plat.top < mejor:
+                        mejor = plat.top
+        return mejor
+
+    def _aterrizar(self, estaba_en_suelo):
+        self.en_suelo = True
+        self.saltos_restantes = config.SALTOS_MAX
+        self.acaba_de_aterrizar = not estaba_en_suelo
+        if self.acaba_de_aterrizar:
+            # Squash al aterrizar
+            self.escala_x, self.escala_y = 1.3, 0.72
 
     def actualizar_animacion(self):
         self.tiempo += 1

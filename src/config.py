@@ -12,6 +12,8 @@ FUERZA_SALTO = -15
 SALTOS_MAX = 2
 VELOCIDAD_CUY = 5
 SUELO_Y = 500
+VEL_Y_MAX = 18  # velocidad terminal de caida (evita atravesar plataformas)
+APOYO_MARGEN = 3  # tolerancia (px) para considerar al cuy "apoyado" sin vibrar
 
 # Cuy
 CUY_ANCHO = 40
