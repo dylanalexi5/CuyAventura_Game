@@ -19,9 +19,15 @@ def inicializar():
     """Prepara el mixer y precomputa los SFX. Silencioso si el audio no esta disponible."""
     global _musica_disponible, _musica_ruta
     try:
-        pygame.mixer.pre_init(_SAMPLE_RATE, -16, 1, 512)
+        # Buffer grande (2048) a proposito: en el navegador (WASM) un buffer
+        # chico se queda sin datos entre frames y la musica/SFX se entrecorta
+        # (underrun). 2048 muestras da margen suficiente para un audio estable
+        # a costa de una latencia imperceptible para un juego de plataformas.
+        pygame.mixer.pre_init(_SAMPLE_RATE, -16, 1, 2048)
         if not pygame.mixer.get_init():
             pygame.mixer.init()
+        # Reservar canales para que varios SFX simultaneos no se pisen.
+        pygame.mixer.set_num_channels(8)
     except pygame.error:
         _musica_disponible = False
         return

@@ -5,34 +5,66 @@ import pygame
 
 from src import audio, config, fx, theme
 from src.cuy import Cuy
+from src.decorado import Decorado
 from src.hierba import Hierba
 from src.perro import Perro
 from src.utils import cargar_imagen
 
 
 # Diseno declarativo de los niveles.
+#
+# Convenciones de alineacion (SUELO_Y=500, CUY_ALTO=30 -> pies del suelo en 530):
+#   - hierba sobre el suelo:        y = 500   (bottom 530, apoyada en el pasto)
+#   - hierba sobre plataforma top T: y = T - 30
+#   - perro sobre el suelo:         y = 490   (bottom 530)
+#   - perro sobre plataforma top T:  y = T - 40
+#   - roca en el suelo (saltable):  y = 480   (alto 50, bottom 530)
+# Las 'casas' son decorado de fondo NO colisionable (antes bloqueaban el paso
+# porque eran mas altas que el salto).
 DISENIOS = {
     1: {
         'nombre': 'Valle de Pasto',
-        'cuy_inicio': (50, 450),
-        'perros': [(400, 400), (750, 350)],
-        'hierbas': [(150, 520), (400, 520), (700, 520), (280, 400), (600, 300)],
-        'terrazas': [(200, 450, 150, 20), (550, 350, 180, 20)],
-        'rocas': [(950, 500, 50, 50), (1350, 500, 50, 50)],
-        'casas': [(1100, 350, 120, 170), (1650, 350, 120, 170)],
-        'meta': (1900, 400, 40, 120),
+        'noche': False,
+        'cuy_inicio': (50, 460),
+        'terrazas': [
+            (260, 440, 140, 20), (470, 370, 140, 20), (720, 430, 130, 20),
+            (980, 360, 150, 20), (1250, 430, 140, 20), (1520, 360, 160, 20),
+            (1850, 420, 150, 20), (2180, 360, 160, 20),
+        ],
+        'rocas': [(620, 480, 50, 50), (1130, 480, 50, 50), (1700, 480, 50, 50), (2050, 480, 50, 50)],
+        'casas': [(1150, 360, 120, 170), (2000, 360, 120, 170)],
+        'perros': [
+            (760, 490), (1330, 490), (1960, 490),  # suelo
+            (1010, 320), (1560, 320),              # sobre terrazas
+        ],
+        'hierbas': [
+            (150, 500), (900, 500), (1400, 500), (2350, 500),   # suelo
+            (320, 410), (530, 340), (1050, 330), (1590, 330), (2250, 330),  # plataformas
+        ],
+        'meta': (2560, 410, 40, 120),
         'cielo': theme.CIELO_DIA,
         'acento': theme.VERDE_MENTA,
     },
     2: {
         'nombre': 'Noche del Galeras',
-        'cuy_inicio': (50, 450),
-        'perros': [(350, 500), (900, 400), (1450, 330)],
-        'hierbas': [(180, 520), (430, 450), (850, 370), (1230, 520), (1500, 300)],
-        'terrazas': [(250, 480, 180, 20), (800, 400, 200, 20), (1400, 330, 180, 20)],
-        'rocas': [(600, 540, 50, 50), (1200, 540, 50, 50), (1750, 500, 50, 50)],
-        'casas': [(1050, 370, 120, 170), (1900, 350, 120, 170)],
-        'meta': (2100, 400, 40, 120),
+        'noche': True,
+        'cuy_inicio': (50, 460),
+        'terrazas': [
+            (240, 450, 130, 20), (460, 380, 120, 20), (700, 320, 130, 20),
+            (980, 400, 140, 20), (1250, 330, 130, 20), (1520, 420, 140, 20),
+            (1800, 350, 150, 20), (2100, 300, 150, 20), (2400, 380, 160, 20),
+        ],
+        'rocas': [(600, 480, 50, 50), (1130, 480, 50, 50), (1690, 480, 50, 50), (2280, 480, 50, 50)],
+        'casas': [(1050, 360, 120, 170), (1900, 360, 120, 170)],
+        'perros': [
+            (520, 490), (1000, 490), (1620, 490), (2200, 490),  # suelo
+            (720, 280), (1280, 290), (1830, 310),               # sobre terrazas
+        ],
+        'hierbas': [
+            (160, 500), (880, 500), (1420, 500), (2000, 500),   # suelo
+            (300, 420), (520, 350), (760, 290), (1300, 300), (1860, 320), (2160, 270),  # plataformas
+        ],
+        'meta': (2850, 410, 40, 120),
         'cielo': theme.CIELO_NOCHE,
         'acento': theme.CIAN,
     },
@@ -48,12 +80,15 @@ class Nivel:
         self.nombre = d['nombre']
         self.acento = d['acento']
 
+        self.y_suelo = config.SUELO_Y + config.CUY_ALTO
+
         self.cuy_pos_inicial = d['cuy_inicio']
         self.cuy = Cuy(*self.cuy_pos_inicial)
         self.perros = [Perro(x, y) for (x, y) in d['perros']]
         self.hierbas = [Hierba(x, y) for (x, y) in d['hierbas']]
         self.terrazas = [pygame.Rect(*r) for r in d['terrazas']]
         self.rocas = [pygame.Rect(*r) for r in d['rocas']]
+        # Las casas son decorado de fondo (no colisionan).
         self.casas = [pygame.Rect(*r) for r in d['casas']]
         self.meta = pygame.Rect(*d['meta'])
 
@@ -77,6 +112,9 @@ class Nivel:
         self.halo_hierba = fx.brillo_radial(52, 52, theme.VERDE_MENTA, intensidad=70)
         self.halo_meta = fx.brillo_radial(150, 190, theme.DORADO, intensidad=85)
 
+        # Decorado ambiental generado por codigo
+        self.decorado = Decorado(numero, self.meta.right + 400, d['noche'])
+
         # Efectos
         self.particulas = fx.SistemaParticulas()
         self.shake = fx.ScreenShake()
@@ -95,7 +133,7 @@ class Nivel:
         self.camara_x += (self.camara_objetivo - self.camara_x) * 0.12
 
     def actualizar_fisica(self):
-        plataformas = list(self.terrazas) + list(self.rocas) + list(self.casas)
+        plataformas = list(self.terrazas) + list(self.rocas)
         self.cuy.actualizar_salto(plataformas)
         self.cuy.tick_invulnerabilidad()
         self.cuy.actualizar_animacion()
@@ -114,6 +152,7 @@ class Nivel:
 
     def actualizar_efectos(self):
         self.tiempo += 1
+        self.decorado.actualizar()
         self.particulas.actualizar()
         self.shake.actualizar()
         for hierba in self.hierbas:
@@ -125,15 +164,18 @@ class Nivel:
             self.mensaje_temporal = (texto, restantes - 1) if restantes > 1 else None
 
     def resolver_colisiones_solidas(self):
-        for solido in self.rocas + self.casas:
-            if not self.cuy.rect.colliderect(solido):
+        # Solo las rocas son solidos con los que chocar de costado; las casas
+        # son decorado de fondo. Si el cuy viene aterrizando desde arriba, el
+        # aterrizaje ya lo resolvio la fisica: aca solo se empuja lateralmente.
+        for roca in self.rocas:
+            if not self.cuy.rect.colliderect(roca):
                 continue
-            if self.cuy.rect.bottom - self.cuy.vel_y <= solido.top + 1:
+            if self.cuy.rect.bottom - self.cuy.vel_y <= roca.top + 1:
                 continue
-            if self.cuy.rect.centerx < solido.centerx:
-                self.cuy.rect.right = solido.left
+            if self.cuy.rect.centerx < roca.centerx:
+                self.cuy.rect.right = roca.left
             else:
-                self.cuy.rect.left = solido.right
+                self.cuy.rect.left = roca.right
 
     def procesar_perros(self):
         for perro in self.perros:
@@ -180,16 +222,31 @@ class Nivel:
         sx, sy = self.shake.offset()
         cam = self.camara_x
 
+        # Capas de fondo a primer plano
         self.pantalla.blit(self.cielo, (sx, sy))
         self._dibujar_parallax(cam, sx, sy)
+        self.decorado.dibujar_cielo(self.pantalla, cam, sx, sy)     # estrellas/luna/nubes
+        self.decorado.dibujar_lejano(self.pantalla, cam, sx, sy)    # colinas + arboles lejanos
+        self._dibujar_casas_fondo(cam, sx, sy)                      # pueblo en el horizonte
         self._dibujar_suelo(cam, sx, sy)
+        self.decorado.dibujar_pasto(self.pantalla, cam, sx, sy)
+        self.decorado.dibujar_suelo_atras(self.pantalla, cam, sx, sy)  # arboles/arbustos/flores
         self._dibujar_plataformas(cam, sx, sy)
         self._dibujar_meta(cam, sx, sy)
         self._dibujar_entidades(cam, sx, sy)
+        self.decorado.dibujar_luciernagas(self.pantalla, cam, sx, sy)
 
         self.particulas.dibujar(self.pantalla, cam - sx)
         self.pantalla.blit(self.vignette, (0, 0))
         self._dibujar_hud()
+
+    def _dibujar_casas_fondo(self, cam, sx, sy):
+        """Casas del pueblo apoyadas en el horizonte, con parallax medio."""
+        py = self.y_suelo - self.img_casa.get_height() + 24
+        for casa in self.casas:
+            px = casa.x - cam * 0.6 + sx * 0.5
+            if -self.img_casa.get_width() <= px <= config.ANCHO + 20:
+                self.pantalla.blit(self.img_casa, (px, py + sy * 0.5))
 
     def _dibujar_parallax(self, cam, sx, sy):
         """Fondo con desplazamiento acotado: se mueve mas lento que el mundo
@@ -209,19 +266,24 @@ class Nivel:
         return max(1, self.meta.right - config.CAMARA_OFFSET_X)
 
     def _dibujar_suelo(self, cam, sx, sy):
-        y_suelo = config.SUELO_Y + config.CUY_ALTO
-        suelo = pygame.Rect(0, y_suelo + sy, config.ANCHO, config.ALTO - y_suelo + 20)
-        pygame.draw.rect(self.pantalla, (58, 42, 32), suelo)
-        # Franja de pasto superior
-        pygame.draw.rect(self.pantalla, (74, 132, 62),
-                         pygame.Rect(0, y_suelo + sy, config.ANCHO, 10))
-        # Textura: briznas espaciadas que se desplazan con la camara
-        paso = 26
-        inicio = int(-cam) % paso
-        for x in range(inicio - paso, config.ANCHO + paso, paso):
-            altura = 5 + ((x + int(cam)) // paso % 3) * 2
-            pygame.draw.line(self.pantalla, (96, 158, 78),
-                             (x + sx, y_suelo + sy), (x + sx, y_suelo - altura + sy), 2)
+        y_suelo = self.y_suelo
+        noche = self.datos['noche']
+        tierra_arriba = (52, 38, 30) if noche else (86, 62, 42)
+        tierra_abajo = (30, 22, 20) if noche else (58, 42, 30)
+        pasto = (50, 80, 52) if noche else (86, 158, 70)
+
+        # Banda de tierra con degradado vertical (da volumen al suelo)
+        alto_suelo = config.ALTO - y_suelo + 20
+        franja = pygame.Surface((config.ANCHO, alto_suelo))
+        for i in range(alto_suelo):
+            t = i / max(1, alto_suelo)
+            col = tuple(int(tierra_arriba[k] + (tierra_abajo[k] - tierra_arriba[k]) * t)
+                        for k in range(3))
+            pygame.draw.line(franja, col, (0, i), (config.ANCHO, i))
+        self.pantalla.blit(franja, (0, y_suelo + sy))
+        # Borde de pasto
+        pygame.draw.rect(self.pantalla, pasto,
+                         pygame.Rect(0, y_suelo + sy, config.ANCHO, 8))
 
     def _dibujar_plataformas(self, cam, sx, sy):
         for terraza in self.terrazas:
@@ -239,10 +301,6 @@ class Nivel:
             r = roca.move(-cam + sx, sy)
             self._sombra_proyectada(r)
             self.pantalla.blit(self.img_roca, r)
-        for casa in self.casas:
-            r = casa.move(-cam + sx, sy)
-            self._sombra_proyectada(r)
-            self.pantalla.blit(self.img_casa, r)
 
     def _sombra_proyectada(self, rect):
         """Elipse oscura bajo el objeto: lo asienta en el mundo."""

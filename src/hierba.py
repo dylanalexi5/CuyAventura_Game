@@ -26,7 +26,9 @@ class Hierba:
     def dibujar(self, pantalla, camara_x=0, halo=None):
         if self.comida:
             return
-        flotar = math.sin(self.tiempo * 0.06 + self.fase) * 4
+        # Flota SOLO hacia arriba desde su base (0..-3 px): asi nunca se hunde
+        # bajo la superficie sobre la que esta apoyada.
+        flotar = -(0.5 + 0.5 * math.sin(self.tiempo * 0.06 + self.fase)) * 3
         x = self.rect.x - camara_x
         y = self.rect.y + flotar
 
