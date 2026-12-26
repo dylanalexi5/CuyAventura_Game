@@ -1,6 +1,11 @@
 # Cuyaventura Pastusa
 
-Juego de plataformas 2D con temática andina, hecho en Python + Pygame. Guiá a un cuy a través de dos niveles esquivando perros, saltando terrazas y recolectando toda la hierba para llegar a la meta.
+[![pruebas](https://github.com/dylanalexi5/CuyAventura_Game/actions/workflows/tests.yml/badge.svg)](https://github.com/dylanalexi5/CuyAventura_Game/actions/workflows/tests.yml)
+[![versión web](https://github.com/dylanalexi5/CuyAventura_Game/actions/workflows/deploy-web.yml/badge.svg)](https://github.com/dylanalexi5/CuyAventura_Game/actions/workflows/deploy-web.yml)
+
+**▶ [Jugar en el navegador](https://dylanalexi5.github.io/CuyAventura_Game/)** · [Descargar el ejecutable para Windows](https://1drv.ms/f/c/842fd9ae97c158ab/EtEnmLsBP1dBgeWhCPz03s4BIx60pvkV2QRP-PSIjeE-KQ?e=lG4vIu)
+
+Juego de plataformas 2D con temática andina, hecho en Python + Pygame. Guía a un cuy a través de dos niveles esquivando perros, saltando terrazas y recolectando toda la hierba para llegar a la meta.
 
 Corre como aplicación de escritorio y también compila a WebAssembly para jugarse directo en el navegador.
 
@@ -44,6 +49,7 @@ Corre como aplicación de escritorio y también compila a WebAssembly para jugar
 - Diseño de niveles declarativo — agregar un nivel es agregar una entrada a un diccionario.
 - Manejo robusto de assets faltantes: si falta una imagen, el juego sigue con un fallback visible en vez de crashear.
 - Empaquetado listo para escritorio (PyInstaller) y web (pygbag).
+- Cada push a `main` compila la versión WebAssembly y la publica en GitHub Pages.
 
 ## Instalación (escritorio)
 
@@ -53,6 +59,15 @@ Requiere Python 3.9+.
 pip install -r requirements.txt
 python main.py
 ```
+
+## Pruebas
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest
+```
+
+Las pruebas corren sin ventana ni audio (drivers `dummy` de SDL) y revisan la física del cuy (aterrizaje sin vibrar, doble salto, invulnerabilidad), las reglas del diseño de niveles (cada hierba y cada perro apoyados en el suelo o en una terraza, la meta al final) y que cada nivel corra y se dibuje 120 cuadros sin errores. GitHub Actions las corre en cada push y pull request.
 
 ## Controles
 
@@ -72,7 +87,7 @@ pip install -r requirements-build.txt
 pygbag .
 ```
 
-Abrí `http://localhost:8000`.
+Abre `http://localhost:8000`.
 
 > **Importante:** el comando se corre sobre la **raíz del proyecto** (`pygbag .`), no sobre `src/main.py`. pygbag empaqueta en el sistema de archivos virtual la carpeta que contiene el `main.py` que se le pasa; apuntándole a `src/` la carpeta `assets/` quedaría afuera y el juego arrancaría en una pantalla gris congelada.
 
@@ -114,6 +129,7 @@ El `.spec` embebe `assets/` dentro del ejecutable; las rutas se resuelven con `r
 ├── assets/
 │   ├── fonts/         # Big Shoulders + Outfit (OFL)
 │   └── *.png/.jpg/.ogg
+├── tests/             # pytest, sin ventana
 └── docs/screenshots/
 ```
 

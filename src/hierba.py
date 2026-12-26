@@ -1,7 +1,6 @@
 """Coleccionable de hierba."""
 import math
 
-import pygame
 
 from src import config
 from src.utils import cargar_imagen
